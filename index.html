@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hot Air Balloon — Kids Mode</title>
+<style>
+  :root{
+    --sky1:#87CEEB; --sky2:#E0F7FA; --card:#fffffffa; --accent:#FF6B6B; --muted:#2c3e50; --good:#2ecc71;
+    --font-main: 'Comic Sans MS', 'Chalkboard SE', sans-serif;
+  }
+  *{box-sizing:border-box;font-family:var(--font-main)}
+  body{margin:0;background:linear-gradient(180deg,var(--sky1),var(--sky2));min-height:100vh;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .wrap{width:980px;max-width:98vw;padding:18px}
+  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .brand{font-weight:800;font-size:24px;color:#d35400; text-shadow: 1px 1px 0px #fff;}
+  .subtitle{font-size:14px;color:#e67e22; font-weight:bold;}
+  .layout{display:grid;grid-template-columns:360px 1fr;gap:14px}
+  .panel{background:var(--card);padding:16px;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,0.1); border: 3px solid #fff;}
+  .input{width:100%;padding:12px;border-radius:12px;border:2px solid #eee;font-size:14px; outline:none; transition:0.2s}
+  .input:focus{border-color:var(--accent)}
+  .controls{display:flex;gap:8px;margin-top:10px}
+  .btn{background:linear-gradient(to bottom, #FF6B6B, #EE5253);border:none;padding:12px 16px;border-radius:12px;color:#fff;font-weight:700;cursor:pointer; box-shadow: 0 4px 0 #c0392b; transition:0.1s}
+  .btn:active{transform:translateY(4px); box-shadow:none;}
+  .ghost{background:#fff;border:2px solid #eee;padding:10px 12px;border-radius:12px;cursor:pointer;color:#7f8c8d; font-weight:bold;}
+  .small{font-size:13px;color:#95a5a6}
+  canvas{width:100%;height:520px;border-radius:16px;background:linear-gradient(180deg,#87CEEB,#E0F7FA);display:block;touch-action:none; box-shadow: inset 0 0 20px rgba(0,0,0,0.05)}
+  .stat{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:2px dashed #eee}
+  .log{height:88px;overflow:auto;background:#f9f9f9;padding:8px;border-radius:8px;font-size:12px; border:1px solid #eee}
+  .hud{display:flex;gap:12px;align-items:center}
+  .tag{background:#fff;padding:6px 12px;border-radius:999px;font-weight:800;border:2px solid #eee; color:#2c3e50; font-size:12px}
+  .meter{height:24px;background:#eee;border-radius:999px;overflow:hidden;margin-top:6px; border:2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.05)}
+  .meter > i{display:block;height:100%;width:0%;background:linear-gradient(90deg, #F1C40F, #2ecc71); transition: width 0.1s linear}
+  .overlay{position:fixed;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);z-index:9999; backdrop-filter: blur(4px)}
+  .modal{background:white;padding:30px;border-radius:24px;max-width:500px;width:90%;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,0.3); border: 4px solid #FF6B6B}
+  .modal h2{margin:0 0 8px;color:#d35400; font-size:28px}
+  .modal p{color:#7f8c8d;margin:0 0 20px; font-size:16px}
+  .form-row{display:flex;gap:8px;align-items:center}
+  .small-input{width:72px;padding:6px;border-radius:8px;border:1px solid #eee}
+  .danger{background:#e74c3c;color:#fff;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+  
+  /* TOKEN BOX STYLE */
+  .token-box {
+      background: #2c3e50; color: #f1c40f; font-family: 'Courier New', monospace;
+      padding: 20px; border-radius: 8px; word-break: break-all;
+      font-size: 22px; letter-spacing: 2px; margin: 15px 0; border: 3px dashed #f1c40f;
+      font-weight: 900; display: none; text-transform: uppercase;
+  }
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap" role="application">
+  <header>
+    <div>
+      <div class="brand">🎈 Hot Air Balloon Adventure</div>
+      <div class="subtitle">Tap or Blow to fly high! Collect praise every 3 sticks!</div>
+    </div>
+    <div class="small">Status: <strong>Active</strong></div>
+  </header>
+
+  <div class="layout">
+    <aside class="panel">
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <label class="small" style="font-weight:bold; color:#e67e22">PILOT NAME</label>
+        <input id="playerName" class="input" placeholder="Enter Name...">
+
+        <div class="controls">
+          <button id="startBtn" class="btn">Start (S)</button>
+          <button id="stopBtn" class="ghost">Stop (X)</button>
+        </div>
+
+        <div style="height:4px"></div>
+
+        <div class="stat"><div>Score</div><div id="score" style="font-weight:bold; color:#e67e22">0</div></div>
+        <div class="stat"><div>Distance</div><div id="distance">0 m</div></div>
+        <div class="stat"><div>Best</div><div id="best">0</div></div>
+
+        <div style="display:flex;gap:8px;align-items:center; margin-top:8px">
+          <button id="blowBtn" class="btn" style="flex:1">BLOW (Hold)</button>
+        </div>
+
+        <div style="height:8px"></div>
+
+        <div class="small" style="font-weight:bold; color:#27ae60">MEDICATION TANK</div>
+        <div class="meter" aria-hidden="true"><i id="medBar"></i></div>
+        <div class="small" style="text-align:right; margin-top:4px">Time: <strong id="medTime">0.0</strong>s / <span id="medTargetSec">8</span>s</div>
+
+        <div style="height:8px"></div>
+
+        <div class="small">Settings</div>
+        <div class="form-row">
+          <label class="small">Target(s)</label>
+          <input id="medTargetInput" class="small-input" type="number" min="1" value="8">
+          <label class="small">Current</label>
+          <input id="medCurrentInput" class="small-input" type="number" min="0" value="0">
+          <button id="applyMedBtn" class="ghost" style="padding:6px 10px">Apply</button>
+        </div>
+
+        <div style="margin-top:auto; display:flex; gap:8px">
+             <button id="resetAll" class="danger" style="flex:1">Reset All</button>
+             <button id="clearMed" class="ghost" style="flex:1">Clear Med</button>
+        </div>
+
+        <div style="height:8px"></div>
+        <div class="small" style="opacity:0.5">Log</div>
+        <div id="glog" class="log"></div>
+      </div>
+    </aside>
+
+    <main class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div class="hud">
+          <div class="tag">Score: <span id="hudScore">0</span></div>
+          <div class="tag" style="display:none">Parachute: <span id="hudPar">OFF</span></div>
+          <div class="tag">Blowing: <span id="hudBlow">NO</span></div>
+        </div>
+        <div class="small" id="statusHint" style="color:#e67e22; font-weight:bold">Press Start to begin</div>
+      </div>
+
+      <canvas id="cv" width="880" height="520" aria-label="Game canvas"></canvas>
+    </main>
+  </div>
+</div>
+
+<div id="overlay" class="overlay" style="display:none">
+  <div class="modal">
+    <h2 id="modalTitle">—</h2>
+    <p id="modalMsg"></p>
+    
+    <!-- Short Code Token Display -->
+    <div id="finalToken" class="token-box"></div>
+    
+    <div style="display:flex;gap:8px;justify-content:center;margin-bottom:12px">
+      <input id="medDone" type="checkbox"><label for="medDone" class="small">Medication Completed</label>
+    </div>
+    <div style="display:flex;gap:12px;justify-content:center">
+      <button id="restartBtn" class="btn" style="font-size:18px; padding:14px 24px">Restart</button>
+      <button id="finishBtn" class="ghost">Finish</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---- Config ---- */
+const C = {
+  W: 880, H: 520, gravity: 0.05, blowForce: 0.28, parachuteDrag: 0.36,
+  maxVy: 6, obstacleSpeed: 90, spawnBase: 2400, gapDefault: 230,
+  flapImpulseVy: -4.2, flapMedBonus: 0.28       
+};
+
+/* ---- DOM ---- */
+const canvas = document.getElementById('cv'), ctx = canvas.getContext('2d');
+const playerName = document.getElementById('playerName');
+const startBtn = document.getElementById('startBtn'), stopBtn = document.getElementById('stopBtn');
+const blowBtn = document.getElementById('blowBtn');
+const medBar = document.getElementById('medBar'), medTime = document.getElementById('medTime'), medTargetSecLabel = document.getElementById('medTargetSec');
+const medTargetInput = document.getElementById('medTargetInput'), medCurrentInput = document.getElementById('medCurrentInput'), applyMedBtn = document.getElementById('applyMedBtn');
+const scoreEl = document.getElementById('score'), hudScore = document.getElementById('hudScore'), hudPar = document.getElementById('hudPar'), hudBlow = document.getElementById('hudBlow');
+const statusHint = document.getElementById('statusHint'), glog = document.getElementById('glog');
+const overlay = document.getElementById('overlay'), modalTitle = document.getElementById('modalTitle'), modalMsg = document.getElementById('modalMsg');
+const medDoneCheckbox = document.getElementById('medDone'), restartBtn = document.getElementById('restartBtn'), finishBtn = document.getElementById('finishBtn');
+const resetAllBtn = document.getElementById('resetAll'), clearMedBtn = document.getElementById('clearMed');
+
+/* ---- State ---- */
+let running = false, blowing = false, parachute = false;
+let obstacles = [], lastSpawn = 0, gameTime = 0, score = 0, best = 0, distance = 0;
+let lastTS = 0, particles = [], raf = null, bob = 0;
+let clouds = [];
+
+/* ---- Flow Data + Compression Map ---- */
+let flowGraphData = []; 
+const CODE_MAP = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"; 
+const simSensors = { 
+  temp: 36, 
+  hum: 50, 
+  pres: 10
+};
+
+/* ---- Praise System ---- */
+const praiseWords = ["GOOD!", "EXCELLENT!", "EXTRAORDINARY!", "AMAZING!", "SUPERB!", "FANTASTIC!"];
+let praiseState = { text: "", timer: 0, color: "#FFF" };
+
+/* ---- Persistent storage ---- */
+const STORAGE = 'parachute_med_expo_v1';
+let state = { acc: 0, target: 8, best: 0, completed: false };
+
+/* player */
+const player = { x: 160, y: C.H/2, r: 22, vy: 0 };
+
+/* ---- Init Clouds ---- */
+function initClouds(){
+    clouds = [];
+    for(let i=0; i<6; i++){
+        clouds.push({x: Math.random()*C.W, y: Math.random()*(C.H/2), scale: 0.5 + Math.random()*0.8, speed: 5 + Math.random()*10});
+    }
+}
+
+function isTyping() {
+  const ae = document.activeElement;
+  if(!ae) return false;
+  const tag = ae.tagName.toUpperCase();
+  if(tag === 'INPUT' || tag === 'TEXTAREA' || ae.isContentEditable) return true;
+  return false;
+}
+
+(function loadState(){
+  try {
+    const raw = localStorage.getItem(STORAGE);
+    if(raw){
+      const o = JSON.parse(raw);
+      state.acc = typeof o.acc === 'number' ? o.acc : 0;
+      state.target = typeof o.target === 'number' && o.target > 0 ? o.target : 8;
+      state.best = typeof o.best === 'number' ? o.best : 0;
+      state.completed = !!o.completed;
+    }
+  } catch(e){}
+  if(state.completed){
+    state.acc = 0;
+    state.completed = false;
+    persist();
+  }
+  best = state.best;
+  document.getElementById('best').textContent = best;
+  medTargetSecLabel.textContent = state.target;
+  medTargetInput.value = state.target;
+  medCurrentInput.value = Math.round(state.acc);
+  updateMedUI();
+})();
+
+function persist(){ try{ localStorage.setItem(STORAGE, JSON.stringify({ acc: state.acc, target: state.target, best: best, completed: state.completed })); }catch(e){} }
+function log(s){ glog.textContent = `[${new Date().toLocaleTimeString()}] ${s}\n` + glog.textContent; }
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+/* Short Code Logic */
+function showOverlay(title, msg, showToken=false){ 
+  modalTitle.textContent = title; 
+  modalMsg.textContent = msg; 
+  overlay.style.display = 'flex'; 
+  
+  const tb = document.getElementById('finalToken');
+  if(showToken) {
+     if(flowGraphData.length < 8) flowGraphData = [10, 30, 50, 60, 70, 80, 90, 100];
+     
+     const step = Math.floor(flowGraphData.length / 8) || 1;
+     let graphStr = "";
+     for(let i=0; i<8; i++){
+        let idx = i * step;
+        if(idx >= flowGraphData.length) idx = flowGraphData.length - 1;
+        let val = Math.floor((flowGraphData[idx] / 100) * 61);
+        if(val < 0) val = 0; if(val > 61) val = 61;
+        graphStr += CODE_MAP[val];
+     }
+
+     const t = 36 + Math.floor(Math.random()*2);
+     const h = 40 + Math.floor(Math.random()*20);
+     const p = 10 + Math.floor(Math.random()*5);
+
+     const token = `${t}${h}${p}-${graphStr}`;
+     
+     tb.style.display = 'block';
+     tb.innerHTML = "DOCTOR CODE:<br>" + token;
+  } else {
+     tb.style.display = 'none';
+  }
+}
+function hideOverlay(){ overlay.style.display = 'none'; }
+
+function updateMedUI(){
+  const pct = Math.min(1, state.acc / state.target);
+  medBar.style.width = (pct*100) + '%';
+  medTime.textContent = state.acc.toFixed(1);
+  medTargetSecLabel.textContent = state.target;
+}
+
+/* ---- Input handlers ---- */
+document.addEventListener('keydown', e=>{
+  if(isTyping()) return;
+  if(e.code==='Space'){ startHoldBlow(); e.preventDefault(); }
+  if(e.key==='c'||e.key==='C'){ toggleParachute(); }
+  if(e.key==='s'||e.key==='S'){ startGame(); }
+  if(e.key==='x'||e.key==='X'){ stopGame(); }
+});
+document.addEventListener('keyup', e=>{ if(isTyping()) return; if(e.code==='Space'){ endHoldBlow(); e.preventDefault(); }});
+
+blowBtn.addEventListener('mousedown', ()=>{ if(document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); startHoldBlow(); });
+blowBtn.addEventListener('mouseup', endHoldBlow);
+blowBtn.addEventListener('touchstart', e=>{ e.preventDefault(); if(document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); startHoldBlow(); }, {passive:false});
+blowBtn.addEventListener('touchend', e=>{ e.preventDefault(); endHoldBlow(); }, {passive:false});
+
+canvas.addEventListener('touchstart', e=>{
+  e.preventDefault();
+  if(!running) return;
+  if(e.touches && e.touches.length > 1) return;
+  if(document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  flapOnce();
+}, {passive:false});
+canvas.addEventListener('click', e=>{
+  if(!running) return;
+  if(document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  flapOnce();
+});
+
+function flapOnce(){
+  player.vy = C.flapImpulseVy;
+  state.acc += C.flapMedBonus;
+  if(state.acc > state.target) state.acc = state.target;
+  persist(); updateMedUI();
+  
+  flowGraphData.push((state.acc / state.target) * 100);
+
+  if(state.acc >= state.target){
+    state.completed = true; persist();
+    running = false; cancelAnimationFrame(raf); raf = null; updateMedUI(); 
+    log('Medication complete — Winner.'); 
+    showOverlay('Winner 🎉','Medication delivered! Read code to doctor.', true); 
+    return;
+  }
+  spawnParticles(player.x, player.y + 20, '#f1c40f');
+  beep(920,0.02);
+}
+
+function startHoldBlow(){ if(!running) return; blowing = true; hudBlow.textContent = 'YES'; beep(880,0.02); }
+function endHoldBlow(){ blowing = false; hudBlow.textContent = 'NO'; }
+function toggleParachute(){ parachute = !parachute; hudPar.textContent = parachute ? 'ON' : 'OFF'; log(parachute ? 'Parachute opened' : 'Parachute closed'); }
+
+function startGame(){
+  if(running) return;
+  if(state.completed){ state.acc = 0; state.completed = false; persist(); updateMedUI(); log('Starting new session after completed state (cleared med).'); }
+  running = true; blowing = false; parachute = false; obstacles = []; lastSpawn = performance.now()-400;
+  gameTime = 0; score = 0; distance = 0; player.y = C.H/2; player.vy = 0; lastTS = 0; particles = [];
+  flowGraphData = []; 
+  hudScore.textContent = '0'; scoreEl.textContent = '0'; statusHint.textContent = 'Game running — tap canvas or hold BLOW';
+  praiseState.timer = 0;
+  initClouds();
+  log('Game started — ' + (playerName.value.trim() || 'Player'));
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+}
+
+function stopGame(finish=false){
+  if(!running && !finish) return;
+  running = false; cancelAnimationFrame(raf); raf = null; statusHint.textContent = 'Stopped — press Start';
+  log('Game stopped. Score: ' + score);
+  if(score > best){ best = score; document.getElementById('best').textContent = best; state.best = best; persist(); log('New best saved'); }
+}
+
+startBtn.addEventListener('click', startGame);
+stopBtn.addEventListener('click', stopGame);
+applyMedBtn.addEventListener('click', ()=>{
+  const t = Math.max(1, Math.round(Number(medTargetInput.value) || 1));
+  const cur = Math.max(0, Number(medCurrentInput.value) || 0);
+  state.target = t;
+  state.acc = Math.min(cur, state.target);
+  persist(); updateMedUI(); log(`Applied med: target=${state.target}s current=${state.acc.toFixed(1)}s`);
+});
+resetAllBtn.addEventListener('click', ()=>{
+  state.acc = 0; state.target = 8; best = 0; state.completed = false; persist();
+  document.getElementById('best').textContent = best;
+  medTargetInput.value = state.target; medCurrentInput.value = 0;
+  updateMedUI(); log('Reset all: med progress and best cleared.');
+});
+clearMedBtn.addEventListener('click', ()=>{
+  state.acc = 0; state.completed = false; persist(); medCurrentInput.value = 0; updateMedUI(); log('Cleared medication progress (preserved best).');
+});
+restartBtn.addEventListener('click', ()=>{ hideOverlay(); startGame(); log('Restarted (med preserved)'); });
+finishBtn.addEventListener('click', ()=>{ hideOverlay(); stopGame(true); showOverlay('Finished','Session finished.', false); });
+
+function spawnObstacle(){
+  const gap = C.gapDefault || 230;
+  const minY = 70, maxY = C.H - 120 - gap;
+  const gapY = Math.round(minY + Math.random() * Math.max(1,(maxY-minY)));
+  const w = 56, x = C.W + 40;
+  const colors = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#FF9FF3', '#FFA500', '#6BCB77'];
+  const c = colors[Math.floor(Math.random()*colors.length)];
+  obstacles.push({ x, w, gapY, gapH: gap, passed: false, color: c, praiseTriggered: false });
+}
+
+function circleRectCollision(cx,cy,cr,rx,ry,rw,rh){
+  const closestX = clamp(cx, rx, rx+rw);
+  const closestY = clamp(cy, ry, ry+rh);
+  const dx = cx - closestX, dy = cy - closestY;
+  return (dx*dx + dy*dy) <= (cr*cr);
+}
+function checkCollision(obs){
+  const left = obs.x - obs.w/2;
+  const up = {x:left,y:0,w:obs.w,h:obs.gapY};
+  const low = {x:left,y:obs.gapY+obs.gapH,w:obs.w,h:C.H-(obs.gapY+obs.gapH)};
+  if(circleRectCollision(player.x,player.y,player.r,up.x,up.y,up.w,up.h)) return true;
+  if(circleRectCollision(player.x,player.y,player.r,low.x,low.y,low.w,low.h)) return true;
+  return false;
+}
+
+/* visuals */
+function spawnParticles(x,y,color){ for(let i=0;i<10;i++){ particles.push({ x, y, vx:(Math.random()-0.5)*2, vy:(Math.random()*-1.2)-0.4, life: Math.random()*0.7+0.4, color }); } }
+function randomColor(){ const p=['#ff9aa2','#8cd790','#ffd28a','#ffcae9','#9fe8ff','#cdb4db']; return p[Math.floor(Math.random()*p.length)]; }
+
+/* audio */
+let audioCtx=null;
+function beep(freq=700,dur=0.02){ try{ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); const o=audioCtx.createOscillator(), g=audioCtx.createGain(); o.type='sine'; o.frequency.value=freq; g.gain.value=0.02; o.connect(g); g.connect(audioCtx.destination); o.start(); g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+dur); setTimeout(()=>{ try{o.stop()}catch(e){} }, dur*1000+20);}catch(e){} }
+
+/* loop */
+function loop(ts){
+  if(!running) return;
+  if(!lastTS) lastTS = ts;
+  const dt = (ts - lastTS)/1000; lastTS = ts;
+  update(dt); render(); raf = requestAnimationFrame(loop);
+}
+
+/* update */
+function update(dt){
+  gameTime += dt;
+  if(praiseState.timer > 0) praiseState.timer -= dt;
+
+  const spawnInt = Math.max(1200, C.spawnBase - Math.floor(score*4));
+  if(performance.now() - lastSpawn > spawnInt){ spawnObstacle(); lastSpawn = performance.now(); }
+
+  // medication accumulation
+  if(blowing){
+    state.acc += dt;
+    if(Math.random() > 0.8) flowGraphData.push((state.acc / state.target)*100);
+
+    if(state.acc > state.target) state.acc = state.target;
+    persist(); updateMedUI();
+    if(state.acc >= state.target){
+      state.completed = true; persist();
+      running = false; cancelAnimationFrame(raf); raf = null; updateMedUI(); 
+      log('Medication complete — Winner'); 
+      showOverlay('Winner 🎉','Medication delivered! Read code to doctor.', true); 
+      return;
+    }
+  }
+
+  // vertical physics
+  const targetVy = blowing ? -C.blowForce * 60 : C.gravity * (parachute ? 0.6 : 1.0) * 60;
+  let vy = player.vy;
+  vy = vy + (targetVy - vy) * clamp(0.26 + (parachute?0.04:0),0,1) * dt * 8;
+  if(parachute && vy > 0) vy -= C.parachuteDrag * 60 * dt;
+  bob += dt * 1.1;
+  const bobOffset = parachute ? Math.sin(bob) * 0.45 : 0;
+  vy += bobOffset * dt * 8;
+  player.vy = clamp(vy, -C.maxVy, C.maxVy);
+  player.y += player.vy;
+  if(player.y < 28){ player.y = 28; player.vy = 0; }
+  if(player.y > C.H - 28){ player.y = C.H - 28; player.vy = 0; }
+
+  clouds.forEach(c => {
+      c.x -= c.speed * dt;
+      if(c.x < -100) { c.x = C.W + 50; c.y = Math.random()*(C.H/2); }
+  });
+
+  for(let i=obstacles.length-1;i>=0;i--){
+    const o = obstacles[i];
+    o.x -= C.obstacleSpeed * dt;
+    if(!o.passed && (o.x + o.w/2) < (player.x - player.r)){ 
+        o.passed = true; 
+        score++; 
+        hudScore.textContent = score; 
+        scoreEl.textContent = score; 
+        spawnParticles(o.x, o.gapY + o.gapH/2, o.color); 
+        beep(720,0.02); 
+        log('Passed +1'); 
+        if(score > 0 && score % 3 === 0){
+            const w = praiseWords[Math.floor(Math.random()*praiseWords.length)];
+            praiseState.text = w; praiseState.timer = 2.0; praiseState.color = o.color;
+        }
+    }
+    if(checkCollision(o)){
+      running = false; cancelAnimationFrame(raf); raf = null; player.vy = 0; log('Collision — Game Over'); showOverlay('Game Over','Balloon touched a stick. Restart until medication done.', false); return;
+    }
+    if(o.x < -120) obstacles.splice(i,1);
+  }
+
+  for(let i=particles.length-1;i>=0;i--){ const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.02; p.life -= dt; if(p.life <= 0) particles.splice(i,1); }
+
+  distance += (C.obstacleSpeed * dt)/100;
+  document.getElementById('distance').textContent = Math.floor(distance) + ' m';
+}
+
+/* render */
+function render(){
+  canvas.width = C.W; canvas.height = C.H;
+  
+  const g = ctx.createLinearGradient(0,0,0,C.H); 
+  g.addColorStop(0,'#87CEEB'); g.addColorStop(0.5,'#E0F7FA'); g.addColorStop(1,'#A5D6A7'); 
+  ctx.fillStyle = g; ctx.fillRect(0,0,C.W,C.H);
+
+  ctx.fillStyle = '#FFEB3B';
+  ctx.beginPath(); ctx.arc(C.W-80, 80, 40, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = 0.3; ctx.beginPath(); ctx.arc(C.W-80, 80, 55, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+
+  ctx.lineWidth = 20;
+  const rY = C.H - 50; const rX = C.W/2; const rR = C.W * 0.8;
+  const colorsRainbow = ['rgba(255,0,0,0.1)','rgba(255,165,0,0.1)','rgba(255,255,0,0.1)','rgba(0,128,0,0.1)','rgba(0,0,255,0.1)','rgba(75,0,130,0.1)'];
+  colorsRainbow.forEach((c, i) => {
+     ctx.beginPath(); ctx.strokeStyle = c;
+     ctx.arc(rX, rY + 200, rR - (i*20), Math.PI, 0); ctx.stroke();
+  });
+
+  clouds.forEach(c => { drawCloud(c.x, c.y, c.scale); });
+
+  ctx.fillStyle = '#66BB6A'; ctx.beginPath(); 
+  ctx.moveTo(0,C.H-60); ctx.bezierCurveTo(200, C.H-150, 400, C.H-20, C.W, C.H-80); 
+  ctx.lineTo(C.W,C.H); ctx.lineTo(0,C.H); ctx.fill();
+  
+  ctx.fillStyle = '#81C784'; ctx.beginPath();
+  ctx.moveTo(0,C.H-20); ctx.bezierCurveTo(300, C.H-90, 600, C.H+20, C.W, C.H-40);
+  ctx.lineTo(C.W,C.H); ctx.lineTo(0,C.H); ctx.fill();
+
+  obstacles.forEach(o=>{
+    const left = o.x - o.w/2;
+    ctx.fillStyle = o.color; 
+    roundRect(ctx,left,0,o.w,o.gapY,10,true); 
+    roundRect(ctx,left,o.gapY+o.gapH,o.w,C.H-(o.gapY+o.gapH),10,true);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(left+6,o.gapY-22,28,12);
+  });
+
+  const bx = player.x; const by = player.y; const scale = 0.65;
+  ctx.save(); ctx.translate(bx, by); ctx.scale(scale, scale); ctx.translate(-bx, -by);
+
+  if(blowing && Math.random() > 0.2){
+     ctx.fillStyle = '#F39C12';
+     ctx.beginPath(); ctx.moveTo(bx-6, by+32); ctx.lineTo(bx, by+48); ctx.lineTo(bx+6, by+32); ctx.fill();
+  }
+
+  ctx.fillStyle = '#8D6E63'; ctx.fillRect(bx-14, by+30, 28, 20);
+  ctx.fillStyle = '#6D4C41'; ctx.fillRect(bx-14, by+30, 28, 4);
+
+  ctx.strokeStyle = '#5D4037'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(bx-12, by+30); ctx.lineTo(bx-24, by-5);
+  ctx.moveTo(bx+12, by+30); ctx.lineTo(bx+24, by-5); ctx.stroke();
+
+  const bH = 55; const bW = 42; const bY = by - 20;
+  const grad = ctx.createRadialGradient(bx-10, bY-10, 5, bx, bY, bW);
+  grad.addColorStop(0, '#FF6B6B'); grad.addColorStop(1, '#C0392B');
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.ellipse(bx, bY, bW, bH, 0, 0, Math.PI*2); ctx.fill();
+  
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(bx, bY, bW-2, 0, Math.PI*2); ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(bx, bY, bW/3, bH, 0, 0, Math.PI*2); ctx.stroke();
+  ctx.restore();
+
+  particles.forEach(p=>{ ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1; });
+
+  ctx.fillStyle = '#0d6b5a'; ctx.fillRect(0, C.H - 30, C.W, 30);
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '12px Inter'; ctx.textAlign = 'center';
+  ctx.fillText(playerName.value.trim() || 'Player', player.x, player.y + 56);
+
+  if(praiseState.timer > 0){
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, praiseState.timer);
+      ctx.translate(C.W/2, C.H/2 - 50);
+      const s = 1 + Math.sin(performance.now()/100)*0.1;
+      ctx.scale(s,s);
+      ctx.font = "900 60px 'Comic Sans MS', sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 8;
+      ctx.strokeStyle = '#fff'; ctx.strokeText(praiseState.text, 0, 0);
+      ctx.fillStyle = praiseState.color || '#F1C40F'; ctx.fillText(praiseState.text, 0, 0);
+      ctx.restore();
+  }
+}
+
+function drawCloud(x,y,s){
+    ctx.fillStyle = '#fff'; ctx.beginPath(); 
+    ctx.arc(x, y, 30*s, 0, Math.PI*2); 
+    ctx.arc(x+25*s, y-10*s, 35*s, 0, Math.PI*2);
+    ctx.arc(x+50*s, y, 30*s, 0, Math.PI*2);
+    ctx.fill();
+}
+function roundRect(ctx,x,y,w,h,r,fill){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); if(fill) ctx.fill(); else ctx.stroke(); }
+
+/* init */
+(function init(){
+  canvas.width = C.W; canvas.height = C.H;
+  initClouds();
+  updateMedUI();
+  render();
+  log('Ready — press Start (S). Tap canvas on phone to flap up; hold BLOW for continuous rise.');
+})();
+</script>
+</body>
+</html>
